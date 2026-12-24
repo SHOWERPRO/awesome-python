@@ -16,10 +16,10 @@ GitHub Actions builds a debug APK on pushes to `showerpro-android-prototype` and
 - Local video attachment and playback from Android's document picker.
 - Posts, comments, likes, follows, selected video references and activity history stored on the current device.
 
-## Online backend foundation
-See [backend setup](backend/README.md) and [Supabase SQL schema](backend/schema.sql). The schema covers profiles, posts, comments, follows, likes, reports and notifications with Row Level Security policies.
+## Online server foundation
+SHOWERPRO is being prepared for a hosted Supabase server: PostgreSQL, Auth, Row Level Security and private Storage. See [backend setup](backend/README.md), [core schema](backend/schema.sql) and [server automation migration](backend/migrations/202612240001_server_triggers.sql). The server-side migration creates profiles on sign-up and generates follow/like/comment notifications inside trusted database triggers.
 
-**Important:** the SQL is not a connected live backend. The app does not yet authenticate users or sync content between devices. The local report flow does not send reports to moderators. Local activity entries are not push notifications.
+**Important:** this code is committed, but no hosted Supabase project has been provisioned and the Android app is not yet connected. The app still uses local storage; cross-device sync, cloud media, real sign-in and moderator report delivery are not active.
 
 ## Not yet implemented
 - Supabase project configuration and secure authentication/session handling.
