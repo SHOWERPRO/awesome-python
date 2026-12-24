@@ -7,13 +7,14 @@ GitHub Actions builds a debug APK on pushes to `showerpro-android-prototype` and
 
 ## Working local prototype features
 - Dark red/black SHOWERPRO interface.
-- Local feed, text post creation and search.
+- Local feed, text/video post creation and search.
 - Local likes and persistent comment text/history.
 - Editable local profile.
 - Local follow/unfollow controls for authors.
 - Local activity/notification history for follow actions.
 - Local report flow with reason selection.
-- Posts, comments, likes and follows stored on the current device.
+- Local video attachment and playback from Android's document picker.
+- Posts, comments, likes, follows, selected video references and activity history stored on the current device.
 
 ## Online backend foundation
 See [backend setup](backend/README.md) and [Supabase SQL schema](backend/schema.sql). The schema covers profiles, posts, comments, follows, likes, reports and notifications with Row Level Security policies.
@@ -23,7 +24,7 @@ See [backend setup](backend/README.md) and [Supabase SQL schema](backend/schema.
 ## Not yet implemented
 - Supabase project configuration and secure authentication/session handling.
 - Cloud database/API integration and cross-device synchronization.
-- Actual image/video selection, upload, storage and playback.
+- Cloud video upload, transcoding, storage and cross-device playback.
 - Server-side follow/like/comment/notification delivery.
 - Moderation dashboard, blocking, abuse controls and push notifications.
 - Signed release APK and release signing configuration.
