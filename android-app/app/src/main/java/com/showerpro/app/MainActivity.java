@@ -44,6 +44,7 @@ public class MainActivity extends Activity {
         prefs = getSharedPreferences("showerpro_local", MODE_PRIVATE);
         profileName = prefs.getString("profile_name", "SHOWERPRO");
         followedAuthors.addAll(prefs.getStringSet("followed_authors", new HashSet<>()));
+        String savedActivity=prefs.getString("activity_log",""); if(!savedActivity.isEmpty()) for(String line:savedActivity.split("\\n")) notifications.add(line);
         loadPosts();
         getWindow().setStatusBarColor(bg);
         getWindow().setNavigationBarColor(bg);
@@ -93,6 +94,7 @@ public class MainActivity extends Activity {
             savePosts();
         }
     }
+    private void addNotification(String value) { notifications.add(value); prefs.edit().putString("activity_log",joinLines(notifications)).apply(); }
     private void savePosts() {
         JSONArray arr=new JSONArray();
         try { for(Post p:posts){ JSONObject o=new JSONObject(); o.put("author",p.author); o.put("caption",p.caption); o.put("topic",p.topic); o.put("liked",p.liked); o.put("comments",p.comments); JSONArray savedComments=new JSONArray(); for(String comment:p.commentTexts) savedComments.put(comment); o.put("commentTexts",savedComments); arr.put(o); } } catch(Exception ignored) {}
@@ -105,7 +107,7 @@ public class MainActivity extends Activity {
         authorRow.addView(text(post.author,15,Color.WHITE,true),new LinearLayout.LayoutParams(0,-2,1));
         if(!post.author.equals("@"+profileName) && !post.author.equals("@SHOWERPRO") && !post.author.equals("@COMMUNITY")) {
             TextView follow=text(followedAuthors.contains(post.author)?"Вы подписаны":"Подписаться",11,red,true);
-            authorRow.addView(follow); follow.setOnClickListener(v->{if(followedAuthors.contains(post.author)){followedAuthors.remove(post.author);notifications.add("Вы отписались от "+post.author);}else{followedAuthors.add(post.author);notifications.add("Вы подписались на "+post.author);}prefs.edit().putStringSet("followed_authors",new HashSet<>(followedAuthors)).apply();showHome();});
+            authorRow.addView(follow); follow.setOnClickListener(v->{if(followedAuthors.contains(post.author)){followedAuthors.remove(post.author);addNotification("Вы отписались от "+post.author);}else{followedAuthors.add(post.author);addNotification("Вы подписались на "+post.author);}prefs.edit().putStringSet("followed_authors",new HashSet<>(followedAuthors)).apply();showHome();});
         }
         card.addView(authorRow);
         TextView topic=text(post.topic,10,red,true); topic.setPadding(0,4,0,10); card.addView(topic);
@@ -118,7 +120,7 @@ public class MainActivity extends Activity {
         actions.addView(like,new LinearLayout.LayoutParams(0,-2,1)); actions.addView(comments);
         like.setPadding(0,14,0,2); comments.setPadding(8,14,0,2); card.addView(actions);
         TextView report=text("Пожаловаться на публикацию",10,Color.GRAY,false); report.setPadding(0,12,0,0); card.addView(report);
-        report.setOnClickListener(v->{String[] reasons={"Спам","Оскорбления","Неподходящий контент","Другое"}; new AlertDialog.Builder(this).setTitle("Причина жалобы").setItems(reasons,(dialog,which)->{notifications.add("Жалоба сохранена: "+post.author+" — "+reasons[which]);new AlertDialog.Builder(this).setMessage("Жалоба сохранена на этом устройстве. Она не отправлена модераторам: онлайн-сервис ещё не подключён.").setPositiveButton("ОК",null).show();}).show();});
+        report.setOnClickListener(v->{String[] reasons={"Спам","Оскорбления","Неподходящий контент","Другое"}; new AlertDialog.Builder(this).setTitle("Причина жалобы").setItems(reasons,(dialog,which)->{addNotification("Жалоба сохранена: "+post.author+" — "+reasons[which]);new AlertDialog.Builder(this).setMessage("Жалоба сохранена на этом устройстве. Она не отправлена модераторам: онлайн-сервис ещё не подключён.").setPositiveButton("ОК",null).show();}).show();});
         like.setOnClickListener(v->{post.liked=!post.liked;savePosts();showHome();});
         comments.setOnClickListener(v->{EditText input=new EditText(this); input.setHint("Напиши комментарий"); input.setTextColor(Color.WHITE); input.setHintTextColor(Color.GRAY); StringBuilder history=new StringBuilder(); for(String saved:post.commentTexts) history.append("• ").append(saved).append("\n"); if(history.length()==0) history.append("Пока нет комментариев."); new AlertDialog.Builder(this).setTitle("Комментарии").setMessage(history.toString()).setView(input).setNegativeButton("Закрыть",null).setPositiveButton("Отправить",(d,w)->{String value=input.getText().toString().trim(); if(!value.isEmpty()){post.commentTexts.add("@"+profileName+": "+value); post.comments=post.commentTexts.size(); savePosts(); showHome();}}).show();});
     }
