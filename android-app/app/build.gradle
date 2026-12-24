@@ -4,11 +4,16 @@ plugins {
 android {
     namespace 'com.showerpro.app'
     compileSdk 35
+    buildFeatures { buildConfig true }
     defaultConfig {
         applicationId 'com.showerpro.app'
         minSdk 23
         targetSdk 35
         versionCode 1
-        versionName '0.1.0'
+        versionName '0.2.0'
+        def supabaseUrl = project.findProperty('SUPABASE_URL') ?: System.getenv('SUPABASE_URL') ?: ''
+        def supabaseAnonKey = project.findProperty('SUPABASE_ANON_KEY') ?: System.getenv('SUPABASE_ANON_KEY') ?: ''
+        buildConfigField 'String', 'SUPABASE_URL', '\"' + supabaseUrl + '\"'
+        buildConfigField 'String', 'SUPABASE_ANON_KEY', '\"' + supabaseAnonKey + '\"'
     }
 }
