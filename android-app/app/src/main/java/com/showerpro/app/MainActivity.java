@@ -18,12 +18,16 @@ import android.content.SharedPreferences;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.Set;
 
 public class MainActivity extends Activity {
     private final int bg = Color.rgb(10,10,12), panel = Color.rgb(25,25,29), red = Color.rgb(230,35,48);
     private LinearLayout root, content;
     private SharedPreferences prefs;
     private final ArrayList<Post> posts = new ArrayList<>();
+    private final Set<String> followedAuthors = new HashSet<>();
+    private final ArrayList<String> notifications = new ArrayList<>();
     private String profileName = "SHOWERPRO";
     private String section = "ЛЕНТА";
 
@@ -39,6 +43,7 @@ public class MainActivity extends Activity {
         super.onCreate(state);
         prefs = getSharedPreferences("showerpro_local", MODE_PRIVATE);
         profileName = prefs.getString("profile_name", "SHOWERPRO");
+        followedAuthors.addAll(prefs.getStringSet("followed_authors", new HashSet<>()));
         loadPosts();
         getWindow().setStatusBarColor(bg);
         getWindow().setNavigationBarColor(bg);
@@ -96,7 +101,13 @@ public class MainActivity extends Activity {
     private void addPostCard(Post post) {
         LinearLayout card=new LinearLayout(this); card.setOrientation(LinearLayout.VERTICAL); card.setPadding(14,14,14,14); card.setBackground(shape(panel,18));
         LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2); cp.bottomMargin=14; content.addView(card,cp);
-        card.addView(text(post.author,15,Color.WHITE,true));
+        LinearLayout authorRow=new LinearLayout(this); authorRow.setGravity(Gravity.CENTER_VERTICAL);
+        authorRow.addView(text(post.author,15,Color.WHITE,true),new LinearLayout.LayoutParams(0,-2,1));
+        if(!post.author.equals("@"+profileName) && !post.author.equals("@SHOWERPRO") && !post.author.equals("@COMMUNITY")) {
+            TextView follow=text(followedAuthors.contains(post.author)?"Вы подписаны":"Подписаться",11,red,true);
+            authorRow.addView(follow); follow.setOnClickListener(v->{if(followedAuthors.contains(post.author)){followedAuthors.remove(post.author);notifications.add("Вы отписались от "+post.author);}else{followedAuthors.add(post.author);notifications.add("Вы подписались на "+post.author);}prefs.edit().putStringSet("followed_authors",new HashSet<>(followedAuthors)).apply();showHome();});
+        }
+        card.addView(authorRow);
         TextView topic=text(post.topic,10,red,true); topic.setPadding(0,4,0,10); card.addView(topic);
         TextView preview=text("SHOWERPRO  •  ПУБЛИКАЦИЯ",17,Color.WHITE,true); preview.setGravity(Gravity.CENTER); preview.setBackground(shape(Color.rgb(55,17,22),14));
         LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(-1,150); pp.bottomMargin=12; card.addView(preview,pp);
@@ -106,6 +117,8 @@ public class MainActivity extends Activity {
         TextView comments=text("Комментарии ("+post.commentTexts.size()+")",13,Color.LTGRAY,false);
         actions.addView(like,new LinearLayout.LayoutParams(0,-2,1)); actions.addView(comments);
         like.setPadding(0,14,0,2); comments.setPadding(8,14,0,2); card.addView(actions);
+        TextView report=text("Пожаловаться на публикацию",10,Color.GRAY,false); report.setPadding(0,12,0,0); card.addView(report);
+        report.setOnClickListener(v->{String[] reasons={"Спам","Оскорбления","Неподходящий контент","Другое"}; new AlertDialog.Builder(this).setTitle("Причина жалобы").setItems(reasons,(dialog,which)->{notifications.add("Жалоба сохранена: "+post.author+" — "+reasons[which]);new AlertDialog.Builder(this).setMessage("Жалоба сохранена на этом устройстве. Она не отправлена модераторам: онлайн-сервис ещё не подключён.").setPositiveButton("ОК",null).show();}).show();});
         like.setOnClickListener(v->{post.liked=!post.liked;savePosts();showHome();});
         comments.setOnClickListener(v->{EditText input=new EditText(this); input.setHint("Напиши комментарий"); input.setTextColor(Color.WHITE); input.setHintTextColor(Color.GRAY); StringBuilder history=new StringBuilder(); for(String saved:post.commentTexts) history.append("• ").append(saved).append("\n"); if(history.length()==0) history.append("Пока нет комментариев."); new AlertDialog.Builder(this).setTitle("Комментарии").setMessage(history.toString()).setView(input).setNegativeButton("Закрыть",null).setPositiveButton("Отправить",(d,w)->{String value=input.getText().toString().trim(); if(!value.isEmpty()){post.commentTexts.add("@"+profileName+": "+value); post.comments=post.commentTexts.size(); savePosts(); showHome();}}).show();});
     }
@@ -135,8 +148,11 @@ public class MainActivity extends Activity {
     }
     private void showProfile() {
         base("ПРОФИЛЬ"); content.addView(text("@"+profileName,24,Color.WHITE,true));
+        content.addView(text("Подписок: "+followedAuthors.size()+" • Публикаций: "+posts.size(),13,Color.LTGRAY,false));
+        button(content,"УВЕДОМЛЕНИЯ",()->{base("УВЕДОМЛЕНИЯ");content.addView(text("АКТИВНОСТЬ",20,Color.WHITE,true)); if(notifications.isEmpty())content.addView(text("Пока уведомлений нет.",13,Color.LTGRAY,false)); else for(int i=notifications.size()-1;i>=0;i--)content.addView(text("• "+notifications.get(i),13,Color.WHITE,false));});
         content.addView(text("Локальный профиль • "+posts.size()+" публикаций в ленте",13,Color.LTGRAY,false));
         button(content,"ИЗМЕНИТЬ ИМЯ",()->{EditText input=new EditText(this); input.setSingleLine(true); input.setText(profileName); new AlertDialog.Builder(this).setTitle("Имя профиля").setView(input).setNegativeButton("Отмена",null).setPositiveButton("Сохранить",(d,w)->{String n=input.getText().toString().trim().replace("@",""); if(!n.isEmpty()){profileName=n; prefs.edit().putString("profile_name",n).apply();showProfile();}}).show();});
+        button(content,"МОИ ПОДПИСКИ",()->{base("МОИ ПОДПИСКИ"); if(followedAuthors.isEmpty())content.addView(text("Вы пока ни на кого не подписаны.",13,Color.LTGRAY,false)); else for(String author:followedAuthors)content.addView(text(author,15,Color.WHITE,true));});
         button(content,"МОИ ПУБЛИКАЦИИ",()->{base("МОИ ПУБЛИКАЦИИ"); for(int i=posts.size()-1;i>=0;i--) if(posts.get(i).author.equals("@"+profileName)) addPostCard(posts.get(i));});
         TextView note=text("Профиль пока хранится только на этом устройстве. Для входа с других устройств понадобится серверная авторизация.",12,Color.LTGRAY,false); note.setPadding(0,18,0,0); content.addView(note);
     }
