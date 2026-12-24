@@ -76,9 +76,12 @@ public class MainActivity extends Activity {
         if (bold) t.setTypeface(Typeface.DEFAULT, Typeface.BOLD); return t;
     }
     private void button(LinearLayout parent, String label, Runnable action) {
-        Button b = new Button(this); b.setText(label); b.setTextColor(Color.WHITE);
-        b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(red));
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1,-2); p.topMargin=12;
+        TextView b = text(label + "     ›", 12, Color.WHITE, true);
+        b.setGravity(Gravity.CENTER_VERTICAL);
+        b.setPadding(dp(16), dp(15), dp(16), dp(15));
+        b.setBackground(gradient(Color.rgb(48,27,34), Color.rgb(27,23,29), 14));
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1,-2);
+        p.topMargin=dp(9); p.bottomMargin=dp(2);
         parent.addView(b,p); b.setOnClickListener(v -> action.run());
     }
     private int dp(float value) { return (int)(value * getResources().getDisplayMetrics().density + 0.5f); }
