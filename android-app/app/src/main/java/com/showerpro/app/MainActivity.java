@@ -98,6 +98,7 @@ public class MainActivity extends Activity {
             savePosts();
         }
     }
+    private String joinLines(ArrayList<String> values) { StringBuilder b=new StringBuilder(); for(String value:values){ if(b.length()>0)b.append('\n'); b.append(value); } return b.toString(); }
     private void addNotification(String value) { notifications.add(value); prefs.edit().putString("activity_log",joinLines(notifications)).apply(); }
     private void savePosts() {
         JSONArray arr=new JSONArray();
