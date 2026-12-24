@@ -24,7 +24,8 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Set;
 
-public class MainActivity extends Activity {\n    private static class ViewLine extends android.view.View { ViewLine(Activity a) { super(a); } }
+public class MainActivity extends Activity {
+    private static class ViewLine extends android.view.View { ViewLine(Activity a) { super(a); } }
     private final int bg = Color.rgb(10,10,12), panel = Color.rgb(25,25,29), red = Color.rgb(230,35,48);
     private LinearLayout root, content;
     private SharedPreferences prefs;
