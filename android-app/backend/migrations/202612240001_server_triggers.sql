@@ -16,8 +16,10 @@ begin
   safe_username := lower(regexp_replace(requested_username, '[^a-zA-Z0-9_]', '', 'g'));
 
   if char_length(safe_username) < 3 then
-    safe_username := 'user_' || substr(replace(new.id::text, '-', ''), 1, 12);
+    safe_username := 'user';
   end if;
+  -- Add a stable user-specific suffix to avoid collisions between sign-ups.
+  safe_username := left(safe_username, 17) || '_' || substr(replace(new.id::text, '-', ''), 1, 6);
 
   insert into public.profiles (id, username, display_name)
   values (
@@ -109,7 +111,7 @@ after insert on public.comments
 for each row execute function public.showerpro_notify_comment();
 
 -- Clients can read their own notification rows, but cannot create or rewrite events.
-revoke insert, delete on public.notifications from anon, authenticated;
+revoke insert, update, delete on public.notifications from anon, authenticated;
 grant select on public.notifications to authenticated;
 grant update (read_at) on public.notifications to authenticated;
 
