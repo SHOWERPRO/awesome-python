@@ -159,7 +159,8 @@ public class MainActivity extends Activity {
         TextView note=text("3D-модель показывает концепцию будущего интерфейса. Она не является трансляцией сборки в реальном времени.",10,Color.rgb(130,132,142),false);
         note.setPadding(0,dp(12),0,0);content.addView(note);
     }
-\n    private void loadPosts() {
+
+    private void loadPosts() {
         posts.clear();
         String raw=prefs.getString("posts","");
         try {
