@@ -17,6 +17,8 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.VideoView;
+import android.webkit.WebView;
+import android.webkit.WebSettings;
 import android.content.SharedPreferences;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -105,8 +107,8 @@ public class MainActivity extends Activity {
 
         LinearLayout nav=new LinearLayout(this); nav.setGravity(Gravity.CENTER);
         nav.setPadding(dp(8),dp(9),dp(8),dp(9)); nav.setBackgroundColor(Color.rgb(14,15,19));
-        String[] labels={"ЛЕНТА","ПОИСК","СОЗДАТЬ","ПРОФИЛЬ"};
-        String[] symbols={"⌂","⌕","+","◉"};
+        String[] labels={"ЛЕНТА","ПОИСК","СОЗДАТЬ","3D","ПРОФИЛЬ"};
+        String[] symbols={"⌂","⌕","+","◇","◉"};
         for(int i=0;i<labels.length;i++){
             final String name=labels[i]; boolean selected=name.equals(active);
             LinearLayout item=new LinearLayout(this); item.setOrientation(LinearLayout.VERTICAL); item.setGravity(Gravity.CENTER);
@@ -117,11 +119,34 @@ public class MainActivity extends Activity {
             item.addView(glyph); item.addView(caption);
             LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams(0,-2,1);
             ip.leftMargin=dp(3); ip.rightMargin=dp(3); nav.addView(item,ip);
-            item.setOnClickListener(v->{if(name.equals("ЛЕНТА"))showHome();else if(name.equals("ПОИСК"))showSearch();else if(name.equals("СОЗДАТЬ"))showCreate();else showProfile();});
+            item.setOnClickListener(v->{if(name.equals("ЛЕНТА"))showHome();else if(name.equals("ПОИСК"))showSearch();else if(name.equals("СОЗДАТЬ"))showCreate();else if(name.equals("3D"))show3D();else showProfile();});
         }
         root.addView(nav);
     }
-    private void loadPosts() {
+
+    private void show3D() {
+        base("3D");
+        content.addView(label("SHOWERPRO  /  LIVE PRODUCT PREVIEW"));
+        TextView title=text("Приложение в 3D",25,Color.WHITE,true);
+        title.setPadding(0,dp(7),0,dp(5)); content.addView(title);
+        TextView hint=text("Поворачивай модель пальцем. Это интерактивный макет интерфейса и модулей проекта.",12,Color.rgb(164,166,176),false);
+        content.addView(hint);
+        WebView view=new WebView(this);
+        view.setBackgroundColor(Color.rgb(8,9,12));
+        WebSettings settings=view.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(false);
+        view.loadUrl("file:///android_asset/showerpro_3d.html");
+        LinearLayout.LayoutParams vp=new LinearLayout.LayoutParams(-1,dp(490));
+        vp.topMargin=dp(12); vp.bottomMargin=dp(15); content.addView(view,vp);
+        TextView status=text("ТЕКУЩЕЕ СОСТОЯНИЕ ПРОЕКТА",11,Color.rgb(255,91,108),true);
+        status.setLetterSpacing(0.1f); content.addView(status);
+        String[] items={"Готово в прототипе: локальная лента, публикации, лайки, комментарии, профиль и видео на устройстве.","Подготовлена серверная схема: профили, посты, комментарии, подписки, жалобы и уведомления.","В разработке: подключение авторизации Android к серверу.","Далее: синхронизация ленты, облачные медиа, чаты и push-уведомления."};
+        for(String item:items){TextView row=text("•  "+item,12,Color.rgb(210,212,220),false);row.setPadding(0,dp(9),0,dp(5));content.addView(row);}
+        TextView note=text("3D-модель показывает концепцию будущего интерфейса. Она не является трансляцией сборки в реальном времени.",10,Color.rgb(130,132,142),false);
+        note.setPadding(0,dp(12),0,0);content.addView(note);
+    }
+\n    private void loadPosts() {
         posts.clear();
         String raw=prefs.getString("posts","");
         try {
