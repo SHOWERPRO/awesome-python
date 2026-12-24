@@ -25,6 +25,8 @@ import org.json.JSONObject;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 public class MainActivity extends Activity {
     private static class ViewLine extends android.view.View { ViewLine(Activity a) { super(a); } }
@@ -37,6 +39,11 @@ public class MainActivity extends Activity {
     private String profileName = "SHOWERPRO";
     private String section = "ЛЕНТА";
     private Uri pendingVideoUri;
+    private SecureSessionStore sessionStore;
+    private AuthClient authClient;
+    private String accessToken = "";
+    private String refreshToken = "";
+    private String accountEmail = "";
 
     static class Post {
         String author, caption, topic, mediaUri;
@@ -49,6 +56,9 @@ public class MainActivity extends Activity {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         prefs = getSharedPreferences("showerpro_local", MODE_PRIVATE);
+        sessionStore = new SecureSessionStore(this);
+        authClient = new AuthClient();
+        restoreSession();
         profileName = prefs.getString("profile_name", "SHOWERPRO");
         followedAuthors.addAll(prefs.getStringSet("followed_authors", new HashSet<>()));
         String savedActivity=prefs.getString("activity_log",""); if(!savedActivity.isEmpty()) for(String line:savedActivity.split("\\n")) notifications.add(line);
@@ -262,14 +272,158 @@ public class MainActivity extends Activity {
         button(content,"ОПУБЛИКОВАТЬ",()->{String value=caption.getText().toString().trim(); if(value.isEmpty() && pendingVideoUri==null){caption.setError("Добавь текст или выбери видео");return;} Post post=new Post("@"+profileName,value,"ПУБЛИКАЦИЯ",false,0); post.mediaUri=pendingVideoUri==null?null:pendingVideoUri.toString(); posts.add(post); pendingVideoUri=null; savePosts();showHome();});
         TextView note=text("Видео можно прикрепить и смотреть локально на этом устройстве. Онлайн-загрузка и синхронизация пока не подключены.",12,Color.LTGRAY,false); note.setPadding(0,14,0,0); content.addView(note);
     }
+    private void restoreSession() {
+        try {
+            JSONObject saved = new JSONObject(sessionStore.read());
+            accessToken = saved.optString("access_token", "");
+            refreshToken = saved.optString("refresh_token", "");
+            accountEmail = saved.optString("email", "");
+            if (!accessToken.isEmpty()) {
+                authClient.getUser(accessToken, new AuthClient.Callback() {
+                    @Override public void onSuccess(JSONObject data) {
+                        runOnUiThread(() -> {
+                            accountEmail = data.optString("email", accountEmail);
+                            showProfile();
+                        });
+                    }
+                    @Override public void onError(String message) {
+                        runOnUiThread(() -> {
+                            if (!refreshToken.isEmpty()) refreshSession();
+                            else { accessToken = ""; showProfile(); }
+                        });
+                    }
+                });
+            }
+        } catch (Exception ignored) { }
+    }
+
+    private void saveSession(JSONObject data) {
+        try {
+            accessToken = data.optString("access_token", "");
+            refreshToken = data.optString("refresh_token", "");
+            accountEmail = data.optString("user") == null ? "" : data.optJSONObject("user").optString("email", "");
+            JSONObject saved = new JSONObject();
+            saved.put("access_token", accessToken);
+            saved.put("refresh_token", refreshToken);
+            saved.put("email", accountEmail);
+            sessionStore.save(saved.toString());
+        } catch (Exception ignored) { }
+    }
+
+    private void refreshSession() {
+        authClient.refresh(refreshToken, new AuthClient.Callback() {
+            @Override public void onSuccess(JSONObject data) {
+                runOnUiThread(() -> { saveSession(data); showProfile(); });
+            }
+            @Override public void onError(String message) {
+                runOnUiThread(() -> { sessionStore.clear(); accessToken = ""; refreshToken = ""; accountEmail = ""; showProfile(); });
+            }
+        });
+    }
+
+    private void showAuth() {
+        base("АККАУНТ");
+        content.addView(label("SHOWERPRO  /  ACCOUNT ACCESS"));
+        TextView title = text("Твой аккаунт.\nТвоё пространство.", 27, Color.WHITE, true);
+        title.setPadding(0, dp(9), 0, dp(7)); content.addView(title);
+        TextView desc = text("Создай профиль или войди, чтобы подготовить синхронизацию с сервером.", 13, Color.rgb(164,166,176), false);
+        content.addView(desc);
+        final boolean[] signup = {false};
+        TextView mode = text("НЕТ АККАУНТА?  СОЗДАТЬ", 11, Color.rgb(255,105,120), true);
+        mode.setPadding(0, dp(20), 0, dp(12)); content.addView(mode);
+        EditText username = new EditText(this);
+        username.setSingleLine(true); username.setHint("Имя пользователя (для регистрации)");
+        username.setTextColor(Color.WHITE); username.setHintTextColor(Color.GRAY);
+        username.setBackground(shape(panel, dp(13))); username.setPadding(dp(14),dp(13),dp(14),dp(13));
+        content.addView(username);
+        EditText email = new EditText(this);
+        email.setSingleLine(true); email.setInputType(33); email.setHint("Электронная почта");
+        email.setTextColor(Color.WHITE); email.setHintTextColor(Color.GRAY);
+        email.setBackground(shape(panel, dp(13))); email.setPadding(dp(14),dp(13),dp(14),dp(13));
+        LinearLayout.LayoutParams ep=new LinearLayout.LayoutParams(-1,-2); ep.topMargin=dp(10); content.addView(email,ep);
+        EditText password = new EditText(this);
+        password.setSingleLine(true); password.setInputType(129); password.setHint("Пароль");
+        password.setTextColor(Color.WHITE); password.setHintTextColor(Color.GRAY);
+        password.setBackground(shape(panel, dp(13))); password.setPadding(dp(14),dp(13),dp(14),dp(13));
+        LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(-1,-2); pp.topMargin=dp(10); content.addView(password,pp);
+        button(content, "ВОЙТИ", () -> {
+            if (!authClient.isConfigured()) { showConfigHint(); return; }
+            String mail=email.getText().toString().trim(), pass=password.getText().toString();
+            if(mail.isEmpty() || pass.length()<8) { password.setError("Укажи почту и пароль от 8 символов"); return; }
+            authClient.login(mail, pass, authCallback());
+        });
+        button(content, "СОЗДАТЬ АККАУНТ", () -> {
+            if (!authClient.isConfigured()) { showConfigHint(); return; }
+            String name=username.getText().toString().trim(), mail=email.getText().toString().trim(), pass=password.getText().toString();
+            if(name.length()<3 || mail.isEmpty() || pass.length()<8) { username.setError("Имя — минимум 3 символа; пароль — минимум 8"); return; }
+            authClient.signup(name, mail, pass, authCallback());
+        });
+        mode.setOnClickListener(v -> {
+            signup[0]=!signup[0];
+            username.setVisibility(signup[0]?android.view.View.VISIBLE:android.view.View.GONE);
+            mode.setText(signup[0]?"УЖЕ ЕСТЬ АККАУНТ?  ВОЙТИ":"НЕТ АККАУНТА?  СОЗДАТЬ");
+        });
+        username.setVisibility(android.view.View.GONE);
+        TextView privacy=text("Пароль отправляется только в Supabase Auth по HTTPS. Не используй пароль от других важных аккаунтов.",11,Color.rgb(137,139,149),false);
+        privacy.setPadding(0,dp(18),0,0); content.addView(privacy);
+    }
+
+    private AuthClient.Callback authCallback() {
+        return new AuthClient.Callback() {
+            @Override public void onSuccess(JSONObject data) {
+                runOnUiThread(() -> {
+                    if (data.has("access_token")) {
+                        saveSession(data);
+                        if (accessToken.isEmpty()) {
+                            new AlertDialog.Builder(MainActivity.this).setMessage("Проверь почту и подтверди регистрацию. Затем войди в аккаунт.").setPositiveButton("ОК", (d,w)->showAuth()).show();
+                        } else showProfile();
+                    } else {
+                        new AlertDialog.Builder(MainActivity.this).setMessage("Аккаунт создан. Подтверди почту, если включена проверка email, затем войди.").setPositiveButton("ОК",(d,w)->showAuth()).show();
+                    }
+                });
+            }
+            @Override public void onError(String message) {
+                runOnUiThread(() -> new AlertDialog.Builder(MainActivity.this).setTitle("Не удалось выполнить вход").setMessage(message).setPositiveButton("Понятно",null).show());
+            }
+        };
+    }
+
+    private void showConfigHint() {
+        new AlertDialog.Builder(this).setTitle("Сервер ещё не настроен")
+            .setMessage("Для работы авторизации владелец проекта должен создать Supabase-проект и добавить SUPABASE_URL и SUPABASE_ANON_KEY в локальные параметры сборки. Секретный service-role key сюда добавлять нельзя.")
+            .setPositiveButton("Понятно",null).show();
+    }
+
     private void showProfile() {
-        base("ПРОФИЛЬ"); content.addView(text("@"+profileName,24,Color.WHITE,true));
-        content.addView(text("Подписок: "+followedAuthors.size()+" • Публикаций: "+posts.size(),13,Color.LTGRAY,false));
-        button(content,"УВЕДОМЛЕНИЯ",()->{base("УВЕДОМЛЕНИЯ");content.addView(text("АКТИВНОСТЬ",20,Color.WHITE,true)); if(notifications.isEmpty())content.addView(text("Пока уведомлений нет.",13,Color.LTGRAY,false)); else for(int i=notifications.size()-1;i>=0;i--)content.addView(text("• "+notifications.get(i),13,Color.WHITE,false));});
-        content.addView(text("Локальный профиль • "+posts.size()+" публикаций в ленте",13,Color.LTGRAY,false));
-        button(content,"ИЗМЕНИТЬ ИМЯ",()->{EditText input=new EditText(this); input.setSingleLine(true); input.setText(profileName); new AlertDialog.Builder(this).setTitle("Имя профиля").setView(input).setNegativeButton("Отмена",null).setPositiveButton("Сохранить",(d,w)->{String n=input.getText().toString().trim().replace("@",""); if(!n.isEmpty()){profileName=n; prefs.edit().putString("profile_name",n).apply();showProfile();}}).show();});
-        button(content,"МОИ ПОДПИСКИ",()->{base("МОИ ПОДПИСКИ"); if(followedAuthors.isEmpty())content.addView(text("Вы пока ни на кого не подписаны.",13,Color.LTGRAY,false)); else for(String author:followedAuthors)content.addView(text(author,15,Color.WHITE,true));});
-        button(content,"МОИ ПУБЛИКАЦИИ",()->{base("МОИ ПУБЛИКАЦИИ"); for(int i=posts.size()-1;i>=0;i--) if(posts.get(i).author.equals("@"+profileName)) addPostCard(posts.get(i));});
-        TextView note=text("Профиль пока хранится только на этом устройстве. Для входа с других устройств понадобится серверная авторизация.",12,Color.LTGRAY,false); note.setPadding(0,18,0,0); content.addView(note);
+        base("ПРОФИЛЬ");
+        content.addView(label("SHOWERPRO  /  PERSONAL SPACE"));
+        LinearLayout hero=new LinearLayout(this); hero.setOrientation(LinearLayout.VERTICAL);
+        hero.setPadding(dp(18),dp(18),dp(18),dp(18));
+        hero.setBackground(gradient(Color.rgb(105,18,38),Color.rgb(27,17,25),24));
+        LinearLayout top=new LinearLayout(this); top.setGravity(Gravity.CENTER_VERTICAL);
+        TextView avatar=text(profileName.substring(0,1).toUpperCase(),27,Color.WHITE,true);
+        avatar.setGravity(Gravity.CENTER); avatar.setBackground(gradient(Color.rgb(250,55,77),Color.rgb(117,16,39),60));
+        top.addView(avatar,new LinearLayout.LayoutParams(dp(66),dp(66)));
+        LinearLayout identity=new LinearLayout(this); identity.setOrientation(LinearLayout.VERTICAL); identity.setPadding(dp(14),0,0,0);
+        identity.addView(text(profileName,21,Color.WHITE,true));
+        identity.addView(text(accessToken.isEmpty()?"ЛОКАЛЬНЫЙ ПРОФИЛЬ":"ПОДТВЕРЖДЁННЫЙ АККАУНТ",9,Color.rgb(255,190,197),true));
+        top.addView(identity); hero.addView(top);
+        if(!accountEmail.isEmpty()) { TextView mail=text(accountEmail,12,Color.rgb(221,205,210),false); mail.setPadding(0,dp(12),0,0); hero.addView(mail); }
+        content.addView(hero,new LinearLayout.LayoutParams(-1,-2));
+        LinearLayout stats=new LinearLayout(this); stats.setPadding(0,dp(15),0,dp(18));
+        String[][] stat={{String.valueOf(posts.size()),"ПУБЛИКАЦИИ"},{String.valueOf(followedAuthors.size()),"ПОДПИСКИ"},{"0","ПОДПИСЧИКИ"}};
+        for(String[] item:stat){LinearLayout cell=new LinearLayout(this);cell.setOrientation(LinearLayout.VERTICAL);cell.setGravity(Gravity.CENTER);cell.addView(text(item[0],21,Color.WHITE,true));cell.addView(text(item[1],8,Color.rgb(145,147,157),true));stats.addView(cell,new LinearLayout.LayoutParams(0,-2,1));}
+        content.addView(stats);
+        TextView sectionTitle=text("УПРАВЛЕНИЕ ПРОФИЛЕМ",10,Color.rgb(255,105,120),true);sectionTitle.setLetterSpacing(.12f);content.addView(sectionTitle);
+        button(content,"ИЗМЕНИТЬ ИМЯ",()->{EditText input=new EditText(this);input.setSingleLine(true);input.setText(profileName);new AlertDialog.Builder(this).setTitle("Имя профиля").setView(input).setNegativeButton("Отмена",null).setPositiveButton("Сохранить",(d,w)->{String n=input.getText().toString().trim().replace("@","");if(n.length()>=3){profileName=n;prefs.edit().putString("profile_name",n).apply();showProfile();}}).show();});
+        button(content,"МОИ ПУБЛИКАЦИИ",()->{base("МОИ ПУБЛИКАЦИИ");for(int i=posts.size()-1;i>=0;i--)if(posts.get(i).author.equals("@"+profileName))addPostCard(posts.get(i));});
+        button(content,"МОИ ПОДПИСКИ",()->{base("МОИ ПОДПИСКИ");if(followedAuthors.isEmpty())content.addView(text("Пока нет подписок.",13,Color.LTGRAY,false));else for(String author:followedAuthors)content.addView(text(author,15,Color.WHITE,true));});
+        button(content,"УВЕДОМЛЕНИЯ",()->{base("УВЕДОМЛЕНИЯ");content.addView(text("АКТИВНОСТЬ",20,Color.WHITE,true));if(notifications.isEmpty())content.addView(text("Пока уведомлений нет.",13,Color.LTGRAY,false));else for(int i=notifications.size()-1;i>=0;i--)content.addView(text("• "+notifications.get(i),13,Color.WHITE,false));});
+        if(accessToken.isEmpty()) button(content,"ВОЙТИ / СОЗДАТЬ АККАУНТ",()->showAuth());
+        else button(content,"ВЫЙТИ ИЗ АККАУНТА",()->authClient.logout(accessToken,new AuthClient.Callback(){
+            @Override public void onSuccess(JSONObject data){runOnUiThread(()->{sessionStore.clear();accessToken="";refreshToken="";accountEmail="";showProfile();});}
+            @Override public void onError(String message){runOnUiThread(()->new AlertDialog.Builder(MainActivity.this).setMessage("Не удалось завершить сеанс на сервере: "+message).setPositiveButton("ОК",null).show());}
+        }));
+        TextView foot=text("SHOWERPRO 2035  •  DIGITAL COMMUNITY",9,Color.rgb(115,117,127),true);foot.setLetterSpacing(.12f);foot.setPadding(0,dp(22),0,0);content.addView(foot);
     }
 }
