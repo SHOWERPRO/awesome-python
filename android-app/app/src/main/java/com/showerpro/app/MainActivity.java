@@ -301,7 +301,8 @@ public class MainActivity extends Activity {
         try {
             accessToken = data.optString("access_token", "");
             refreshToken = data.optString("refresh_token", "");
-            accountEmail = data.optString("user") == null ? "" : data.optJSONObject("user").optString("email", "");
+            JSONObject user = data.optJSONObject("user");
+            accountEmail = user == null ? data.optString("email", "") : user.optString("email", "");
             JSONObject saved = new JSONObject();
             saved.put("access_token", accessToken);
             saved.put("refresh_token", refreshToken);
