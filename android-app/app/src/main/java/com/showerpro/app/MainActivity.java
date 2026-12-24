@@ -3,6 +3,8 @@ package com.showerpro.app;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.os.Bundle;
+import android.content.Intent;
+import android.net.Uri;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -14,6 +16,7 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.VideoView;
 import android.content.SharedPreferences;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -30,13 +33,14 @@ public class MainActivity extends Activity {
     private final ArrayList<String> notifications = new ArrayList<>();
     private String profileName = "SHOWERPRO";
     private String section = "ЛЕНТА";
+    private Uri pendingVideoUri;
 
     static class Post {
-        String author, caption, topic;
+        String author, caption, topic, mediaUri;
         boolean liked;
         int comments;
         final ArrayList<String> commentTexts = new ArrayList<>();
-        Post(String a, String c, String t, boolean l, int n) { author=a; caption=c; topic=t; liked=l; comments=n; }
+        Post(String a, String c, String t, boolean l, int n) { author=a; caption=c; topic=t; liked=l; comments=n; mediaUri=null; }
     }
 
     @Override public void onCreate(Bundle state) {
@@ -87,7 +91,7 @@ public class MainActivity extends Activity {
         try {
             if(raw.isEmpty()) throw new Exception();
             JSONArray arr=new JSONArray(raw);
-            for(int i=0;i<arr.length();i++){ JSONObject o=arr.getJSONObject(i); Post post=new Post(o.optString("author"),o.optString("caption"),o.optString("topic"),o.optBoolean("liked"),o.optInt("comments")); JSONArray savedComments=o.optJSONArray("commentTexts"); if(savedComments!=null){for(int j=0;j<savedComments.length();j++) post.commentTexts.add(savedComments.optString(j)); post.comments=post.commentTexts.size();} posts.add(post); }
+            for(int i=0;i<arr.length();i++){ JSONObject o=arr.getJSONObject(i); Post post=new Post(o.optString("author"),o.optString("caption"),o.optString("topic"),o.optBoolean("liked"),o.optInt("comments")); JSONArray savedComments=o.optJSONArray("commentTexts"); if(savedComments!=null){for(int j=0;j<savedComments.length();j++) post.commentTexts.add(savedComments.optString(j)); post.comments=post.commentTexts.size();} post.mediaUri=o.optString("mediaUri",null); posts.add(post); }
         } catch(Exception e) {
             posts.add(new Post("@SHOWERPRO","Добро пожаловать на SHOWERPRO. Здесь будут игровые клипы, разборы и авторские публикации.","ЗНАКОМСТВО",false,0));
             posts.add(new Post("@COMMUNITY","Публикуй лучшие моменты, делись тактиками и находи игроков.","СООБЩЕСТВО",false,0));
@@ -97,7 +101,7 @@ public class MainActivity extends Activity {
     private void addNotification(String value) { notifications.add(value); prefs.edit().putString("activity_log",joinLines(notifications)).apply(); }
     private void savePosts() {
         JSONArray arr=new JSONArray();
-        try { for(Post p:posts){ JSONObject o=new JSONObject(); o.put("author",p.author); o.put("caption",p.caption); o.put("topic",p.topic); o.put("liked",p.liked); o.put("comments",p.comments); JSONArray savedComments=new JSONArray(); for(String comment:p.commentTexts) savedComments.put(comment); o.put("commentTexts",savedComments); arr.put(o); } } catch(Exception ignored) {}
+        try { for(Post p:posts){ JSONObject o=new JSONObject(); o.put("author",p.author); o.put("caption",p.caption); o.put("topic",p.topic); o.put("liked",p.liked); o.put("comments",p.comments); JSONArray savedComments=new JSONArray(); for(String comment:p.commentTexts) savedComments.put(comment); o.put("commentTexts",savedComments); if(p.mediaUri!=null)o.put("mediaUri",p.mediaUri); arr.put(o); } } catch(Exception ignored) {}
         prefs.edit().putString("posts",arr.toString()).apply();
     }
     private void addPostCard(Post post) {
@@ -114,6 +118,7 @@ public class MainActivity extends Activity {
         TextView preview=text("SHOWERPRO  •  ПУБЛИКАЦИЯ",17,Color.WHITE,true); preview.setGravity(Gravity.CENTER); preview.setBackground(shape(Color.rgb(55,17,22),14));
         LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(-1,150); pp.bottomMargin=12; card.addView(preview,pp);
         card.addView(text(post.caption,14,Color.WHITE,false));
+        if(post.mediaUri!=null && !post.mediaUri.isEmpty()) button(card,"СМОТРЕТЬ ВИДЕО",()->{VideoView player=new VideoView(this); player.setVideoURI(Uri.parse(post.mediaUri)); new AlertDialog.Builder(this).setTitle("Видео публикации").setView(player).setNegativeButton("Закрыть",(d,w)->player.stopPlayback()).show(); player.start();});
         LinearLayout actions=new LinearLayout(this); actions.setGravity(Gravity.CENTER_VERTICAL);
         TextView like=text((post.liked?"♥":"♡")+"  "+(post.liked?"Нравится":"Лайк"),13,post.liked?red:Color.LTGRAY,true);
         TextView comments=text("Комментарии ("+post.commentTexts.size()+")",13,Color.LTGRAY,false);
@@ -141,12 +146,22 @@ public class MainActivity extends Activity {
         query.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){} public void onTextChanged(CharSequence s,int st,int before,int count){filter.run();} public void afterTextChanged(Editable e){}});
         filter.run();
     }
+    @Override protected void onActivityResult(int requestCode,int resultCode,Intent data) {
+        super.onActivityResult(requestCode,resultCode,data);
+        if(requestCode==41 && resultCode==RESULT_OK && data!=null && data.getData()!=null) {
+            pendingVideoUri=data.getData();
+            try { getContentResolver().takePersistableUriPermission(pendingVideoUri,data.getFlags() & (Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION)); } catch(Exception ignored) {}
+            showCreate();
+        }
+    }
     private void showCreate() {
         base("СОЗДАТЬ"); content.addView(text("НОВАЯ ПУБЛИКАЦИЯ",22,Color.WHITE,true));
         EditText caption=new EditText(this); caption.setHint("О чём хочешь рассказать?"); caption.setTextColor(Color.WHITE); caption.setHintTextColor(Color.GRAY); caption.setMinLines(4); caption.setGravity(Gravity.TOP);
         caption.setBackground(shape(panel,12)); caption.setPadding(14,14,14,14); LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2); p.topMargin=16; content.addView(caption,p);
-        button(content,"ОПУБЛИКОВАТЬ",()->{String value=caption.getText().toString().trim(); if(value.isEmpty()){caption.setError("Напиши текст публикации");return;} posts.add(new Post("@"+profileName,value,"ПУБЛИКАЦИЯ",false,0));savePosts();showHome();});
-        TextView note=text("Сейчас доступны текстовые публикации на этом устройстве. Загрузка видео и публикация в интернете ещё не подключены.",12,Color.LTGRAY,false); note.setPadding(0,14,0,0); content.addView(note);
+        button(content,"ВЫБРАТЬ ВИДЕО",()->{Intent pick=new Intent(Intent.ACTION_OPEN_DOCUMENT); pick.addCategory(Intent.CATEGORY_OPENABLE); pick.setType("video/*"); pick.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION); startActivityForResult(pick,41);});
+        if(pendingVideoUri!=null) content.addView(text("Видео выбрано: "+pendingVideoUri.getLastPathSegment(),12,Color.LTGRAY,false));
+        button(content,"ОПУБЛИКОВАТЬ",()->{String value=caption.getText().toString().trim(); if(value.isEmpty() && pendingVideoUri==null){caption.setError("Добавь текст или выбери видео");return;} Post post=new Post("@"+profileName,value,"ПУБЛИКАЦИЯ",false,0); post.mediaUri=pendingVideoUri==null?null:pendingVideoUri.toString(); posts.add(post); pendingVideoUri=null; savePosts();showHome();});
+        TextView note=text("Видео можно прикрепить и смотреть локально на этом устройстве. Онлайн-загрузка и синхронизация пока не подключены.",12,Color.LTGRAY,false); note.setPadding(0,14,0,0); content.addView(note);
     }
     private void showProfile() {
         base("ПРОФИЛЬ"); content.addView(text("@"+profileName,24,Color.WHITE,true));
