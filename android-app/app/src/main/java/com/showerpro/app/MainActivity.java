@@ -31,6 +31,7 @@ public class MainActivity extends Activity {
         String author, caption, topic;
         boolean liked;
         int comments;
+        final ArrayList<String> commentTexts = new ArrayList<>();
         Post(String a, String c, String t, boolean l, int n) { author=a; caption=c; topic=t; liked=l; comments=n; }
     }
 
@@ -80,7 +81,7 @@ public class MainActivity extends Activity {
         try {
             if(raw.isEmpty()) throw new Exception();
             JSONArray arr=new JSONArray(raw);
-            for(int i=0;i<arr.length();i++){ JSONObject o=arr.getJSONObject(i); posts.add(new Post(o.optString("author"),o.optString("caption"),o.optString("topic"),o.optBoolean("liked"),o.optInt("comments"))); }
+            for(int i=0;i<arr.length();i++){ JSONObject o=arr.getJSONObject(i); Post post=new Post(o.optString("author"),o.optString("caption"),o.optString("topic"),o.optBoolean("liked"),o.optInt("comments")); JSONArray savedComments=o.optJSONArray("commentTexts"); if(savedComments!=null){for(int j=0;j<savedComments.length();j++) post.commentTexts.add(savedComments.optString(j)); post.comments=post.commentTexts.size();} posts.add(post); }
         } catch(Exception e) {
             posts.add(new Post("@SHOWERPRO","Добро пожаловать на SHOWERPRO. Здесь будут игровые клипы, разборы и авторские публикации.","ЗНАКОМСТВО",false,0));
             posts.add(new Post("@COMMUNITY","Публикуй лучшие моменты, делись тактиками и находи игроков.","СООБЩЕСТВО",false,0));
@@ -89,7 +90,7 @@ public class MainActivity extends Activity {
     }
     private void savePosts() {
         JSONArray arr=new JSONArray();
-        try { for(Post p:posts){ JSONObject o=new JSONObject(); o.put("author",p.author); o.put("caption",p.caption); o.put("topic",p.topic); o.put("liked",p.liked); o.put("comments",p.comments); arr.put(o); } } catch(Exception ignored) {}
+        try { for(Post p:posts){ JSONObject o=new JSONObject(); o.put("author",p.author); o.put("caption",p.caption); o.put("topic",p.topic); o.put("liked",p.liked); o.put("comments",p.comments); JSONArray savedComments=new JSONArray(); for(String comment:p.commentTexts) savedComments.put(comment); o.put("commentTexts",savedComments); arr.put(o); } } catch(Exception ignored) {}
         prefs.edit().putString("posts",arr.toString()).apply();
     }
     private void addPostCard(Post post) {
@@ -102,11 +103,11 @@ public class MainActivity extends Activity {
         card.addView(text(post.caption,14,Color.WHITE,false));
         LinearLayout actions=new LinearLayout(this); actions.setGravity(Gravity.CENTER_VERTICAL);
         TextView like=text((post.liked?"♥":"♡")+"  "+(post.liked?"Нравится":"Лайк"),13,post.liked?red:Color.LTGRAY,true);
-        TextView comments=text("Комментарии ("+post.comments+")",13,Color.LTGRAY,false);
+        TextView comments=text("Комментарии ("+post.commentTexts.size()+")",13,Color.LTGRAY,false);
         actions.addView(like,new LinearLayout.LayoutParams(0,-2,1)); actions.addView(comments);
         like.setPadding(0,14,0,2); comments.setPadding(8,14,0,2); card.addView(actions);
         like.setOnClickListener(v->{post.liked=!post.liked;savePosts();showHome();});
-        comments.setOnClickListener(v->{EditText input=new EditText(this); input.setHint("Напиши комментарий"); new AlertDialog.Builder(this).setTitle("Комментарии").setView(input).setNegativeButton("Отмена",null).setPositiveButton("Отправить",(d,w)->{if(input.getText().toString().trim().length()>0){post.comments++;savePosts();showHome();}}).show();});
+        comments.setOnClickListener(v->{EditText input=new EditText(this); input.setHint("Напиши комментарий"); input.setTextColor(Color.WHITE); input.setHintTextColor(Color.GRAY); StringBuilder history=new StringBuilder(); for(String saved:post.commentTexts) history.append("• ").append(saved).append("\\n"); if(history.length()==0) history.append("Пока нет комментариев."); new AlertDialog.Builder(this).setTitle("Комментарии").setMessage(history.toString()).setView(input).setNegativeButton("Закрыть",null).setPositiveButton("Отправить",(d,w)->{String value=input.getText().toString().trim(); if(!value.isEmpty()){post.commentTexts.add("@"+profileName+": "+value); post.comments=post.commentTexts.size(); savePosts(); showHome();}}).show();});
     }
     private void showHome() {
         base("ЛЕНТА"); content.addView(text("ТВОЯ ИГРОВАЯ ЛЕНТА",20,Color.WHITE,true));
