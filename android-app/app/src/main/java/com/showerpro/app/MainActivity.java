@@ -26,7 +26,7 @@ import java.util.Set;
 
 public class MainActivity extends Activity {
     private static class ViewLine extends android.view.View { ViewLine(Activity a) { super(a); } }
-    private final int bg = Color.rgb(10,10,12), panel = Color.rgb(25,25,29), red = Color.rgb(230,35,48);
+    private final int bg = Color.rgb(8,9,12), panel = Color.rgb(22,23,29), red = Color.rgb(245,39,57);
     private LinearLayout root, content;
     private SharedPreferences prefs;
     private final ArrayList<Post> posts = new ArrayList<>();
@@ -70,62 +70,54 @@ public class MainActivity extends Activity {
         parent.addView(b,p); b.setOnClickListener(v -> action.run());
     }
     private int dp(float value) { return (int)(value * getResources().getDisplayMetrics().density + 0.5f); }
+    private GradientDrawable gradient(int top, int bottom, int radius) {
+        GradientDrawable d=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{top,bottom});
+        d.setCornerRadius(dp(radius)); return d;
+    }
+    private TextView label(String value) {
+        TextView t=text(value,10,Color.rgb(164,166,176),true);
+        t.setLetterSpacing(0.13f); return t;
+    }
     private void base(String active) {
-        section = active;
-        root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(bg);
-        root.setPadding(0, dp(4), 0, 0);
-        setContentView(root);
-
-        LinearLayout header = new LinearLayout(this);
+        section=active;
+        root=new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(bg); setContentView(root);
+        LinearLayout header=new LinearLayout(this);
         header.setGravity(Gravity.CENTER_VERTICAL);
-        header.setPadding(dp(20), dp(12), dp(20), dp(12));
-        TextView brand = text("SHOWERPRO", 22, Color.WHITE, true);
-        brand.setLetterSpacing(0.035f);
-        header.addView(brand, new LinearLayout.LayoutParams(0, -2, 1));
-        TextView activeTag = text(active, 10, red, true);
-        activeTag.setPadding(dp(10), dp(7), dp(10), dp(7));
-        activeTag.setBackground(shape(Color.rgb(48,18,24), dp(20)));
-        header.addView(activeTag);
+        header.setPadding(dp(20),dp(13),dp(20),dp(13));
+        LinearLayout brandBox=new LinearLayout(this); brandBox.setOrientation(LinearLayout.VERTICAL);
+        TextView brand=text("SHOWERPRO",21,Color.WHITE,true); brand.setLetterSpacing(0.045f);
+        TextView sub=text("ИГРОВОЕ СООБЩЕСТВО",8,Color.rgb(145,147,157),true); sub.setLetterSpacing(0.17f);
+        brandBox.addView(brand); brandBox.addView(sub);
+        header.addView(brandBox,new LinearLayout.LayoutParams(0,-2,1));
+        TextView live=text("●  "+active,9,Color.rgb(255,104,116),true);
+        live.setPadding(dp(11),dp(8),dp(11),dp(8)); live.setBackground(shape(Color.rgb(48,20,27),dp(20)));
+        header.addView(live);
         root.addView(header);
+        ViewLine divider=new ViewLine(this); divider.setBackgroundColor(Color.rgb(37,38,45));
+        root.addView(divider,new LinearLayout.LayoutParams(-1,dp(1)));
 
-        ViewLine divider = new ViewLine(this);
-        divider.setBackgroundColor(Color.rgb(39,39,44));
-        root.addView(divider, new LinearLayout.LayoutParams(-1, dp(1)));
+        ScrollView scroll=new ScrollView(this); scroll.setFillViewport(true);
+        scroll.setClipToPadding(false);
+        content=new LinearLayout(this); content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dp(17),dp(19),dp(17),dp(28)); scroll.addView(content);
+        root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
 
-        ScrollView scroll = new ScrollView(this);
-        scroll.setFillViewport(true);
-        content = new LinearLayout(this);
-        content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(dp(16), dp(18), dp(16), dp(24));
-        scroll.addView(content);
-        root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
-
-        LinearLayout nav = new LinearLayout(this);
-        nav.setGravity(Gravity.CENTER_VERTICAL);
-        nav.setPadding(dp(8), dp(8), dp(8), dp(8));
-        nav.setBackgroundColor(Color.rgb(18,18,21));
+        LinearLayout nav=new LinearLayout(this); nav.setGravity(Gravity.CENTER);
+        nav.setPadding(dp(8),dp(9),dp(8),dp(9)); nav.setBackgroundColor(Color.rgb(14,15,19));
         String[] labels={"ЛЕНТА","ПОИСК","СОЗДАТЬ","ПРОФИЛЬ"};
         String[] symbols={"⌂","⌕","+","◉"};
-        for(int i=0;i<labels.length;i++) {
-            final String label=labels[i];
-            LinearLayout item = new LinearLayout(this);
-            item.setOrientation(LinearLayout.VERTICAL);
-            item.setGravity(Gravity.CENTER);
-            boolean selected=label.equals(active);
-            TextView glyph=text(symbols[i],20,selected?red:Color.LTGRAY,true);
-            TextView caption=text(label,9,selected?red:Color.LTGRAY,true);
-            item.addView(glyph);
-            item.addView(caption);
-            item.setPadding(dp(4),dp(5),dp(4),dp(5));
-            nav.addView(item,new LinearLayout.LayoutParams(0,-2,1));
-            item.setOnClickListener(v -> {
-                if(label.equals("ЛЕНТА")) showHome();
-                else if(label.equals("ПОИСК")) showSearch();
-                else if(label.equals("СОЗДАТЬ")) showCreate();
-                else showProfile();
-            });
+        for(int i=0;i<labels.length;i++){
+            final String name=labels[i]; boolean selected=name.equals(active);
+            LinearLayout item=new LinearLayout(this); item.setOrientation(LinearLayout.VERTICAL); item.setGravity(Gravity.CENTER);
+            item.setPadding(dp(4),dp(6),dp(4),dp(6));
+            if(selected) item.setBackground(shape(Color.rgb(49,19,27),dp(15)));
+            TextView glyph=text(symbols[i],20,selected?red:Color.rgb(154,156,166),true);
+            TextView caption=text(name,9,selected?Color.WHITE:Color.rgb(154,156,166),true);
+            item.addView(glyph); item.addView(caption);
+            LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams(0,-2,1);
+            ip.leftMargin=dp(3); ip.rightMargin=dp(3); nav.addView(item,ip);
+            item.setOnClickListener(v->{if(name.equals("ЛЕНТА"))showHome();else if(name.equals("ПОИСК"))showSearch();else if(name.equals("СОЗДАТЬ"))showCreate();else showProfile();});
         }
         root.addView(nav);
     }
@@ -150,110 +142,71 @@ public class MainActivity extends Activity {
         prefs.edit().putString("posts",arr.toString()).apply();
     }
     private void addPostCard(Post post) {
-        LinearLayout card=new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(dp(15),dp(15),dp(15),dp(12));
-        card.setBackground(shape(panel,dp(18)));
-        LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);
-        cp.bottomMargin=dp(13);
-        content.addView(card,cp);
-
-        LinearLayout authorRow=new LinearLayout(this);
-        authorRow.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout card=new LinearLayout(this); card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(15),dp(15),dp(15),dp(13));
+        card.setBackground(shape(panel,dp(19)));
+        LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2); cp.bottomMargin=dp(15); content.addView(card,cp);
+        LinearLayout authorRow=new LinearLayout(this); authorRow.setGravity(Gravity.CENTER_VERTICAL);
         TextView avatar=text(post.author.replace("@","").substring(0,1).toUpperCase(),15,Color.WHITE,true);
-        avatar.setGravity(Gravity.CENTER);
-        avatar.setBackground(shape(Color.rgb(91,22,32),dp(24)));
-        authorRow.addView(avatar,new LinearLayout.LayoutParams(dp(38),dp(38)));
-        LinearLayout authorInfo=new LinearLayout(this);
-        authorInfo.setOrientation(LinearLayout.VERTICAL);
-        authorInfo.setPadding(dp(10),0,0,0);
+        avatar.setGravity(Gravity.CENTER); avatar.setBackground(gradient(Color.rgb(249,45,65),Color.rgb(103,17,36),30));
+        authorRow.addView(avatar,new LinearLayout.LayoutParams(dp(42),dp(42)));
+        LinearLayout authorInfo=new LinearLayout(this); authorInfo.setOrientation(LinearLayout.VERTICAL); authorInfo.setPadding(dp(11),0,0,0);
         authorInfo.addView(text(post.author,14,Color.WHITE,true));
-        authorInfo.addView(text("Участник SHOWERPRO",10,Color.rgb(155,155,163),false));
+        authorInfo.addView(text("В сообществе SHOWERPRO",10,Color.rgb(145,147,157),false));
         authorRow.addView(authorInfo,new LinearLayout.LayoutParams(0,-2,1));
-        if(!post.author.equals("@"+profileName) && !post.author.equals("@SHOWERPRO") && !post.author.equals("@COMMUNITY")) {
-            TextView follow=text(followedAuthors.contains(post.author)?"Вы подписаны":"+ Подписаться",11,red,true);
-            follow.setPadding(dp(10),dp(8),dp(10),dp(8));
-            follow.setBackground(shape(Color.rgb(49,19,25),dp(18)));
+        if(!post.author.equals("@"+profileName)&&!post.author.equals("@SHOWERPRO")&&!post.author.equals("@COMMUNITY")){
+            TextView follow=text(followedAuthors.contains(post.author)?"Подписан":"＋ Подписаться",10,Color.WHITE,true);
+            follow.setPadding(dp(10),dp(8),dp(10),dp(8)); follow.setBackground(shape(Color.rgb(55,23,31),dp(18)));
             authorRow.addView(follow);
             follow.setOnClickListener(v->{if(followedAuthors.contains(post.author)){followedAuthors.remove(post.author);addNotification("Вы отписались от "+post.author);}else{followedAuthors.add(post.author);addNotification("Вы подписались на "+post.author);}prefs.edit().putStringSet("followed_authors",new HashSet<>(followedAuthors)).apply();showHome();});
         }
         card.addView(authorRow);
-
-        TextView topic=text(post.topic.toUpperCase(),10,red,true);
-        topic.setPadding(0,dp(12),0,dp(9));
-        card.addView(topic);
-
-        TextView preview=text(post.mediaUri!=null && !post.mediaUri.isEmpty()?"▶  ВИДЕОПУБЛИКАЦИЯ":"SHOWERPRO  •  ПУБЛИКАЦИЯ",16,Color.WHITE,true);
-        preview.setGravity(Gravity.CENTER);
-        preview.setLetterSpacing(0.025f);
-        preview.setBackground(shape(Color.rgb(65,18,27),dp(14)));
-        LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(-1,dp(112));
-        pp.bottomMargin=dp(12);
-        card.addView(preview,pp);
-
-        TextView body=text(post.caption,15,Color.rgb(238,238,241),false);
-        body.setLineSpacing(dp(2),1.0f);
-        card.addView(body);
-        if(post.mediaUri!=null && !post.mediaUri.isEmpty()) {
-            TextView play=text("Смотреть видео  →",12,red,true);
-            play.setPadding(0,dp(10),0,dp(2));
-            card.addView(play);
-            play.setOnClickListener(v->{VideoView player=new VideoView(this); player.setVideoURI(Uri.parse(post.mediaUri)); new AlertDialog.Builder(this).setTitle("Видео публикации").setView(player).setNegativeButton("Закрыть",(d,w)->player.stopPlayback()).show(); player.start();});
-        }
-
-        LinearLayout actions=new LinearLayout(this);
-        actions.setGravity(Gravity.CENTER_VERTICAL);
-        actions.setPadding(0,dp(10),0,0);
-        TextView like=text((post.liked?"♥":"♡")+"  "+(post.liked?"Нравится":"Нравится"),13,post.liked?red:Color.LTGRAY,true);
-        TextView comments=text("Комментарий  ·  "+post.commentTexts.size(),13,Color.LTGRAY,false);
-        actions.addView(like,new LinearLayout.LayoutParams(0,-2,1));
-        actions.addView(comments);
-        card.addView(actions);
+        TextView topic=text("●  "+post.topic.toUpperCase(),9,Color.rgb(255,91,108),true);
+        topic.setPadding(0,dp(14),0,dp(9)); card.addView(topic);
+        LinearLayout media=new LinearLayout(this); media.setGravity(Gravity.CENTER); media.setOrientation(LinearLayout.VERTICAL);
+        media.setBackground(gradient(Color.rgb(83,19,34),Color.rgb(35,17,25),18));
+        TextView mark=text(post.mediaUri!=null&&!post.mediaUri.isEmpty()?"▶":"SP",post.mediaUri!=null&&!post.mediaUri.isEmpty()?24:29,Color.WHITE,true);
+        mark.setGravity(Gravity.CENTER); media.addView(mark);
+        TextView mediaCaption=text(post.mediaUri!=null&&!post.mediaUri.isEmpty()?"ВИДЕОПУБЛИКАЦИЯ":"SHOWERPRO  /  POST",9,Color.rgb(255,190,197),true);
+        mediaCaption.setLetterSpacing(0.16f); media.addView(mediaCaption);
+        LinearLayout.LayoutParams mp=new LinearLayout.LayoutParams(-1,dp(132)); mp.bottomMargin=dp(13); card.addView(media,mp);
+        if(post.mediaUri!=null&&!post.mediaUri.isEmpty()) media.setOnClickListener(v->{VideoView player=new VideoView(this);player.setVideoURI(Uri.parse(post.mediaUri));new AlertDialog.Builder(this).setTitle("Видео публикации").setView(player).setNegativeButton("Закрыть",(d,w)->player.stopPlayback()).show();player.start();});
+        TextView body=text(post.caption,14,Color.rgb(231,232,237),false); body.setLineSpacing(dp(3),1.0f); card.addView(body);
+        LinearLayout actions=new LinearLayout(this); actions.setGravity(Gravity.CENTER_VERTICAL); actions.setPadding(0,dp(14),0,0);
+        TextView like=text((post.liked?"♥":"♡")+"  "+(post.liked?"Нравится":"Лайк"),12,post.liked?red:Color.rgb(202,204,212),true);
+        TextView comments=text("▢  "+post.commentTexts.size()+" комментариев",12,Color.rgb(170,172,181),false);
+        actions.addView(like,new LinearLayout.LayoutParams(0,-2,1)); actions.addView(comments); card.addView(actions);
         like.setOnClickListener(v->{post.liked=!post.liked;savePosts();showHome();});
-        comments.setOnClickListener(v->{EditText input=new EditText(this); input.setHint("Напиши комментарий"); input.setTextColor(Color.WHITE); input.setHintTextColor(Color.GRAY); StringBuilder history=new StringBuilder(); for(String saved:post.commentTexts) history.append("• ").append(saved).append("\\n"); if(history.length()==0) history.append("Пока нет комментариев."); new AlertDialog.Builder(this).setTitle("Комментарии").setMessage(history.toString()).setView(input).setNegativeButton("Закрыть",null).setPositiveButton("Отправить",(d,w)->{String value=input.getText().toString().trim(); if(!value.isEmpty()){post.commentTexts.add("@"+profileName+": "+value); post.comments=post.commentTexts.size(); savePosts(); showHome();}}).show();});
-
-        TextView report=text("⋯  Пожаловаться",10,Color.rgb(135,135,143),false);
-        report.setPadding(0,dp(12),0,0);
-        card.addView(report);
-        report.setOnClickListener(v->{String[] reasons={"Спам","Оскорбления","Неподходящий контент","Другое"}; new AlertDialog.Builder(this).setTitle("Причина жалобы").setItems(reasons,(dialog,which)->{addNotification("Жалоба сохранена: "+post.author+" — "+reasons[which]);new AlertDialog.Builder(this).setMessage("Жалоба сохранена на этом устройстве. Она не отправлена модераторам: онлайн-сервис ещё не подключён.").setPositiveButton("ОК",null).show();}).show();});
+        comments.setOnClickListener(v->{EditText input=new EditText(this);input.setHint("Напиши комментарий");input.setTextColor(Color.WHITE);input.setHintTextColor(Color.GRAY);StringBuilder history=new StringBuilder();for(String saved:post.commentTexts)history.append("• ").append(saved).append("\\n");if(history.length()==0)history.append("Пока нет комментариев.");new AlertDialog.Builder(this).setTitle("Комментарии").setMessage(history.toString()).setView(input).setNegativeButton("Закрыть",null).setPositiveButton("Отправить",(d,w)->{String value=input.getText().toString().trim();if(!value.isEmpty()){post.commentTexts.add("@"+profileName+": "+value);post.comments=post.commentTexts.size();savePosts();showHome();}}).show();});
+        TextView report=text("⋯  Пожаловаться",10,Color.rgb(126,128,138),false); report.setPadding(0,dp(12),0,0); card.addView(report);
+        report.setOnClickListener(v->{String[] reasons={"Спам","Оскорбления","Неподходящий контент","Другое"};new AlertDialog.Builder(this).setTitle("Причина жалобы").setItems(reasons,(dialog,which)->{addNotification("Жалоба сохранена: "+post.author+" — "+reasons[which]);new AlertDialog.Builder(this).setMessage("Жалоба сохранена на этом устройстве. Она не отправлена модераторам: онлайн-сервис ещё не подключён.").setPositiveButton("ОК",null).show();}).show();});
     }
     private void showHome() {
         base("ЛЕНТА");
-        TextView eyebrow=text("ИГРОВОЕ СООБЩЕСТВО",10,red,true);
-        eyebrow.setLetterSpacing(0.12f);
-        content.addView(eyebrow);
-        TextView title=text("Твоя игровая лента",27,Color.WHITE,true);
-        title.setPadding(0,dp(5),0,dp(4));
-        content.addView(title);
-        TextView sub=text("Клипы, Standoff 2, тактики и игроки — всё в одном месте.",13,Color.rgb(165,165,174),false);
-        sub.setPadding(0,0,0,dp(18));
-        content.addView(sub);
-
-        LinearLayout quick=new LinearLayout(this);
-        quick.setGravity(Gravity.CENTER_VERTICAL);
-        quick.setPadding(dp(14),dp(12),dp(14),dp(12));
-        quick.setBackground(shape(Color.rgb(42,17,23),dp(14)));
-        TextView prompt=text("Есть чем поделиться?",13,Color.WHITE,true);
-        quick.addView(prompt,new LinearLayout.LayoutParams(0,-2,1));
-        TextView create=text("+  Создать",12,Color.WHITE,true);
-        create.setPadding(dp(12),dp(9),dp(12),dp(9));
-        create.setBackground(shape(red,dp(20)));
-        quick.addView(create);
-        LinearLayout.LayoutParams qlp=new LinearLayout.LayoutParams(-1,-2);
-        qlp.bottomMargin=dp(20);
-        content.addView(quick,qlp);
-        quick.setOnClickListener(v->showCreate());
-
-        TextView feedLabel=text("СВЕЖИЕ ПУБЛИКАЦИИ",10,Color.rgb(150,150,158),true);
-        feedLabel.setLetterSpacing(0.10f);
-        feedLabel.setPadding(0,0,0,dp(12));
-        content.addView(feedLabel);
-        for(int i=posts.size()-1;i>=0;i--) addPostCard(posts.get(i));
-        if(posts.isEmpty()) {
-            TextView empty=text("Пока здесь тихо. Создай первую публикацию и открой ленту для сообщества.",14,Color.LTGRAY,false);
-            empty.setPadding(dp(16),dp(24),dp(16),dp(24));
-            empty.setBackground(shape(panel,dp(16)));
-            content.addView(empty);
+        TextView eyebrow=label("SHOWERPRO  /  YOUR GAME SPACE"); content.addView(eyebrow);
+        TextView title=text("Твоя игра.\nТвоё сообщество.",29,Color.WHITE,true);
+        title.setLineSpacing(0,0.96f); title.setPadding(0,dp(8),0,dp(7)); content.addView(title);
+        TextView sub=text("Клипы • Standoff 2 • Тактики • Команда",12,Color.rgb(164,166,176),false);
+        sub.setPadding(0,0,0,dp(18)); content.addView(sub);
+        LinearLayout hero=new LinearLayout(this); hero.setOrientation(LinearLayout.VERTICAL);
+        hero.setPadding(dp(17),dp(17),dp(17),dp(17)); hero.setBackground(gradient(Color.rgb(103,18,37),Color.rgb(39,17,26),22));
+        TextView heroTag=text("ВРЕМЯ ПОКАЗАТЬ СВОЙ СКИЛЛ",9,Color.rgb(255,190,197),true); heroTag.setLetterSpacing(0.12f); hero.addView(heroTag);
+        TextView heroTitle=text("Твой следующий\nлучший момент — здесь.",19,Color.WHITE,true);
+        heroTitle.setPadding(0,dp(9),0,dp(13)); hero.addView(heroTitle);
+        TextView action=text("＋  СОЗДАТЬ ПУБЛИКАЦИЮ",10,Color.WHITE,true);
+        action.setGravity(Gravity.CENTER); action.setPadding(dp(14),dp(12),dp(14),dp(12));
+        action.setBackground(shape(red,dp(12))); hero.addView(action);
+        LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(-1,-2); hp.bottomMargin=dp(23); content.addView(hero,hp);
+        hero.setOnClickListener(v->showCreate());
+        LinearLayout sectionHead=new LinearLayout(this); sectionHead.setGravity(Gravity.CENTER_VERTICAL);
+        TextView fresh=text("ЛЕНТА СООБЩЕСТВА",10,Color.rgb(163,165,175),true); fresh.setLetterSpacing(0.12f);
+        sectionHead.addView(fresh,new LinearLayout.LayoutParams(0,-2,1));
+        sectionHead.addView(text(posts.size()+" ПОСТА",9,red,true)); content.addView(sectionHead);
+        ViewLine gap=new ViewLine(this); gap.setBackgroundColor(Color.TRANSPARENT); content.addView(gap,new LinearLayout.LayoutParams(-1,dp(13)));
+        for(int i=posts.size()-1;i>=0;i--)addPostCard(posts.get(i));
+        if(posts.isEmpty()){
+            TextView empty=text("Пока публикаций нет. Будь первым, кто поделится игровым моментом!",14,Color.LTGRAY,false);
+            empty.setPadding(dp(17),dp(23),dp(17),dp(23)); empty.setBackground(shape(panel,dp(17))); content.addView(empty);
         }
     }
     private void showSearch() {
